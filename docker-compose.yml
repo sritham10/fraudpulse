@@ -1,0 +1,51 @@
+# Local Kafka via the official Apache Kafka image (KRaft mode, no Zookeeper).
+#
+#   docker compose up -d
+#   docker compose ps        <- confirm both containers are healthy
+#   docker compose down      <- when you're done for the day
+#
+# Kafka UI at http://localhost:8080
+#
+# NOTE: bitnami/kafka is no longer usable here — Bitnami moved most of
+# their free image tags behind a paid "Secure Images" subscription in
+# 2025/2026. apache/kafka is the official image from the Apache Kafka
+# project itself: actively maintained, genuinely free, no similar risk.
+
+services:
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: fraudpulse-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # Two listeners on purpose: PLAINTEXT for your Python scripts running
+      # on the host, INTERNAL for other containers (kafka-ui) reaching
+      # Kafka over the Docker network. One listener can't correctly serve
+      # both — this is the standard fix for that.
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,INTERNAL://0.0.0.0:9094,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: fraudpulse-kafka-ui
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9094
+    depends_on:
+      - kafka
+
+volumes:
+  kafka_data:

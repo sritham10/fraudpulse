@@ -1,0 +1,81 @@
+# FraudPulse — Fraud Rule Engine configuration
+#
+# Rules are evaluated in priority order (lowest number first).
+# Scores combine additively across all fired rules, UNLESS a rule has
+# hard_block: true — that short-circuits scoring and blocks immediately,
+# regardless of what else has or hasn't fired.
+#
+# Every rule is versioned. Never edit a rule's logic in place once it's
+# been live — bump the version instead, so historical alerts stay
+# explainable against the rule version that actually fired.
+
+rules:
+  - id: stolen_card_match
+    version: 1
+    type: stolen_card_match
+    description: "Card matches a known compromised card list"
+    params: {}
+    score: 100
+    priority: 1          # evaluated first
+    hard_block: true      # overrides additive scoring entirely
+    depends_on: null
+
+  - id: impossible_travel
+    version: 1
+    type: impossible_travel
+    description: "Country differs from the last transaction within an implausible time gap"
+    params:
+      max_minutes: 30
+    score: 50
+    priority: 40
+    hard_block: false
+    depends_on: null
+
+  - id: velocity_check
+    version: 1
+    type: velocity_check
+    description: "More than 3 transactions in a 2-minute window"
+    params:
+      max_count: 3
+      window_seconds: 120
+    score: 40
+    priority: 50
+    hard_block: false
+    depends_on: null
+
+  - id: new_device_high_value
+    version: 1
+    type: new_device_high_value
+    description: "Unrecognized device and amount above threshold"
+    params:
+      amount_threshold: 5000
+    score: 35
+    priority: 55
+    hard_block: false
+    depends_on: null
+
+  - id: amount_anomaly
+    version: 1
+    type: amount_anomaly
+    description: "Transaction is 5x+ the account's recent average"
+    params:
+      multiplier: 5
+    score: 30
+    priority: 60
+    hard_block: false
+    depends_on: null
+
+  - id: merchant_risk
+    version: 1
+    type: merchant_risk
+    description: "Merchant falls in a high-risk category"
+    params:
+      risk_categories: ["gambling", "crypto_exchange", "cash_advance"]
+    score: 20
+    priority: 70
+    hard_block: false
+    depends_on: null
+
+scoring:
+  flag_threshold: 60   # >= this score: flagged for manual review
+  block_threshold: 90  # >= this score: auto-blocked
